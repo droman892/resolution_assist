@@ -1,0 +1,98 @@
+# Core CI. Runs on every PR and push to main.
+# "CI Pass" is the single required status check for branch protection (it fails if any job fails).
+# Gate commands are defined once in tools/checks/config.json "gates" and run here through gate.mjs --ci.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      # gate.mjs needs Node. ubuntu-latest ships it, setup-node pins the version.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Format check
+        run: node tools/checks/gate.mjs format --stack python --ci
+      - name: Lint
+        run: node tools/checks/gate.mjs lint --stack python --ci
+      - name: Typecheck
+        run: node tools/checks/gate.mjs typecheck --stack python --ci
+      - name: Test (with coverage)
+        run: node tools/checks/gate.mjs test --stack python --ci
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-python
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+  policy:
+    name: Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Values come in through env and are never interpolated into the script.
+      # The pull request title and body are checked by pr-text.yml, which also reruns when they are edited.
+      - name: Blocked terms and local-only paths (commits, identities, changes, tree, branch)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          node tools/checks/check-terms.mjs --range "${BASE}..${HEAD_SHA}"
+          node tools/checks/check-terms.mjs --tree "${HEAD_SHA}"
+          node tools/checks/check-terms.mjs --env HEAD_REF
+      - name: Commit messages
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node tools/checks/check-commit-msg.mjs --range "${BASE}..${HEAD_SHA}"
+      - name: Docs
+        run: node tools/checks/gate.mjs docs --ci
+
+  ci-pass:
+    name: CI Pass
+    if: always()
+    needs: [python, policy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All jobs succeeded
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ "$FAILED" = "true" ]; then
+            echo "::error::One or more CI jobs failed."
+            exit 1
+          fi

@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "resolution-assist"
+version = "0.1.0"
+description = "Shows support agents what fixed similar tickets before."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "David Roman" }]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9",
+    "pytest-cov>=7",
+    "mypy>=1.10",
+    "ruff>=0.17",
+    "pip-audit>=2.7",
+    "lefthook>=1.7",
+]
+
+[tool.setuptools]
+packages = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+cache_dir = ".cache/pytest"
+
+[tool.coverage.run]
+branch = true
+source = ["tests/eval"]
+data_file = ".cache/.coverage"
+
+[tool.coverage.report]
+# A floor that stops coverage dropping unnoticed, not a target.
+fail_under = 80
+show_missing = true
+exclude_also = ['if __name__ == "__main__":']
+
+[tool.mypy]
+files = ["tests/eval"]
+exclude = ["test_.*\\.py$"]
+strict = true
+cache_dir = ".cache/mypy"
+
+[tool.ruff]
+target-version = "py313"
+cache-dir = ".cache/ruff"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "T10", "T20", "S", "B", "ASYNC"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+# Command-line scripts report their results by printing.
+"tests/eval/generate_tickets.py" = ["T20"]
+"tests/eval/word_search.py" = ["T20"]

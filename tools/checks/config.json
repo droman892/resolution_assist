@@ -1,0 +1,121 @@
+{
+  "$comment": "Project checks config, used by the git hooks (lefthook), CI and tools/checks/gate.mjs.",
+  "project": {
+    "$comment": "team: solo | team. With solo and toolAttribution false, commit messages may not carry attribution trailers (Co-authored-by and similar).",
+    "team": "solo",
+    "toolAttribution": false
+  },
+  "gates": {
+    "$comment": "Each gate is defined once here. lefthook and CI (--ci) run these by name: node tools/checks/gate.mjs <name>. changedCommand ({files}) and selectedCommand ({tests}) are only used when checking changed files.",
+    "format": [
+      {
+        "stack": "python",
+        "command": "ruff format --check ."
+      }
+    ],
+    "lint": [
+      {
+        "stack": "python",
+        "command": "ruff check .",
+        "ciCommand": "ruff check . --output-format=github",
+        "changedCommand": "ruff check {files}",
+        "paths": [
+          "**/*.py",
+          "pyproject.toml"
+        ],
+        "timeoutSec": 120
+      }
+    ],
+    "typecheck": [
+      {
+        "stack": "python",
+        "command": "mypy",
+        "paths": [
+          "**/*.py",
+          "pyproject.toml"
+        ],
+        "timeoutSec": 300
+      }
+    ],
+    "test": [
+      {
+        "stack": "python",
+        "command": "pytest -q",
+        "ciCommand": "pytest --cov --cov-report=xml --cov-report=term-missing",
+        "selectedCommand": "pytest -q -x {tests}",
+        "paths": [
+          "**/*.py",
+          "pyproject.toml"
+        ],
+        "timeoutSec": 600
+      }
+    ],
+    "docs": [
+      {
+        "builtin": "docs"
+      }
+    ]
+  },
+  "services": [],
+  "commitMsg": {
+    "conventional": false,
+    "blockedTrailers": [
+      "co-authored-by",
+      "generated-by",
+      "generated-with",
+      "assisted-by",
+      "created-with",
+      "made-with",
+      "written-by"
+    ]
+  },
+  "blockedTerms": {
+    "$comment": "SHA-256 digests only. Add one with: node tools/checks/hash-term.mjs --add (run it in your own terminal). Built-in terms are always checked as well.",
+    "digests": [],
+    "maxWords": 3
+  },
+  "format": [
+    {
+      "extensions": [
+        ".py"
+      ],
+      "command": [
+        "ruff format --quiet",
+        "ruff check --fix --quiet"
+      ]
+    }
+  ],
+  "secretScanIgnore": [],
+  "debugScanIgnore": [],
+  "secretScan": true,
+  "debugScan": true,
+  "docsSync": {
+    "$comment": "enabled turns on the docs gate. watch/docs: changing watched files requires a docs change in the same turn. The content checks cover links, backticked repo paths, ADR numbers and .env.example. routeCheck is an optional project command, for example a script that compares routes with the API docs.",
+    "enabled": true,
+    "watch": [],
+    "docs": [
+      "README.md",
+      "CHANGELOG.md",
+      "docs/**"
+    ],
+    "checkLinks": true,
+    "linkFiles": [
+      "README.md",
+      "docs/**/*.md"
+    ],
+    "pathIgnore": [],
+    "adrDir": "docs/adr",
+    "envExample": ".env.example",
+    "envCheck": true,
+    "envSources": {},
+    "envIgnore": [
+      "NODE_ENV",
+      "CI",
+      "PATH",
+      "HOME",
+      "PWD",
+      "TZ"
+    ],
+    "routeCheck": null
+  }
+}
