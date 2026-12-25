@@ -18,17 +18,29 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .scenarios import NO_MATCH, PROBLEMS, Problem
+from .scenarios import (
+    PRACTICE,
+    PRACTICE_NO_MATCH,
+    PRACTICE_REQUEST_THINGS,
+    PRACTICE_REQUESTS,
+    PROBLEMS,
+    TEST_NO_MATCH,
+    TEST_REQUEST_THINGS,
+    TEST_REQUESTS,
+    Problem,
+)
 
 OUTPUT = Path(__file__).with_name("tickets.jsonl")
 SEED = 20261224
 FIRST_TICKET_ID = 900000001
+# Requests fill whatever the other kinds leave of this total.
+TOTAL = 1000
 REJECTED_FIXES = 20
 NO_DESCRIPTION = 15
 
 CUSTOMERS = ("Example Bakery", "Sample Dental", "Demo Freight", "Placeholder Books", "Testville Library")
 GREETINGS = ("", "Hi, ", "Hello team, ", "Good morning, ", "Hey, ")
-# Said about every kind of problem, so these words must not decide a match.
+# Said about every kind of problem except billing, so these words must not decide a match.
 GENERIC = (
     "It does not work.",
     "It has stopped working.",
@@ -38,6 +50,8 @@ GENERIC = (
     "It keeps failing.",
     "It is down again.",
 )
+# Neutral details about when it started. Also said about every kind of problem except billing.
+STARTED = ("", "", "It started this morning.", "This has been going on since Monday.", "It was fine last week.")
 CLOSINGS = ("", "Please help.", "This is urgent.", "Thanks!", "Can someone take a look today?")
 WRONG_FIXES = (
     "Restarted the device and asked the customer to try again.",
@@ -92,11 +106,21 @@ def misspell(text: str, rng: random.Random) -> str:
     return " ".join(words)
 
 
+def fill(text: str, problem: Problem, rng: random.Random) -> str:
+    """Swaps in one of the problem's names and fixes the capital letter."""
+    if "{thing}" not in text:
+        return text
+    text = text.replace("{thing}", rng.choice(problem.names))
+    return text[0].upper() + text[1:]
+
+
 def dress(text: str, rng: random.Random, broken: bool = True) -> str:
-    """Adds small talk and, when something is broken, a generic complaint."""
+    """Adds small talk and, when something is broken, vague remarks about it."""
     parts = [rng.choice(GREETINGS) + text]
     if broken and rng.random() < 0.5:
         parts.append(rng.choice(GENERIC))
+    if broken:
+        parts.append(rng.choice(STARTED))
     parts.append(rng.choice(CLOSINGS))
     return " ".join(p for p in parts if p)
 
@@ -119,9 +143,9 @@ def bury(text: str, problem: Problem, rng: random.Random) -> str:
 def build(seed: int = SEED) -> list[Ticket]:
     # Seeded on purpose, for a repeatable file. Nothing here is a secret.
     rng = random.Random(seed)  # noqa: S311
-    # Alternate problems feed two halves. Settings such as the "nothing
-    # similar" cutoff are chosen on `tune`, and scores are reported on `test`.
-    split_of = {p.key: ("tune" if i % 2 == 0 else "test") for i, p in enumerate(PROBLEMS)}
+    # Settings such as the "nothing similar" cutoff are chosen on `tune`, and
+    # scores are reported on `test`.
+    split_of = {p.key: ("tune" if p in PRACTICE else "test") for p in PROBLEMS}
     tickets: list[Ticket] = []
 
     def add(text: str | None, notes: list[str], status: str, label: dict[str, Any]) -> None:
@@ -151,16 +175,16 @@ def build(seed: int = SEED) -> list[Ticket]:
     for p in PROBLEMS:
         fits = can_break(p)
         new = [("same_words", dress(rng.choice(p.solved), rng, fits))]
-        new += [("other_words", dress(text, rng, fits)) for text in p.fresh]
+        new += [("other_words", dress(fill(text, p, rng), rng, fits)) for text in p.fresh]
         new += [("misspelled", misspell(dress(p.solved[i], rng, fits), rng)) for i in (0, 1)]
-        new += [("misspelled_other_words", misspell(dress(rng.choice(p.fresh), rng, fits), rng))]
-        new += [("buried", bury(rng.choice(p.fresh), p, rng))]
+        new += [("misspelled_other_words", misspell(dress(fill(rng.choice(p.fresh), p, rng), rng, fits), rng))]
+        new += [("buried", bury(fill(rng.choice(p.fresh), p, rng), p, rng))]
         for style, text in new:
             label = {"role": "new", "problem": p.key, "style": style, "split": split_of[p.key]}
             add(text, [], "open", label)
 
-    for i, text in enumerate(NO_MATCH):
-        split = "tune" if i % 2 == 0 else "test"
+    for text in PRACTICE_NO_MATCH + TEST_NO_MATCH:
+        split = "tune" if text in PRACTICE_NO_MATCH else "test"
         add(
             dress(text, rng, broken=False),
             [],
@@ -171,6 +195,16 @@ def build(seed: int = SEED) -> list[Ticket]:
     for i in range(NO_DESCRIPTION):
         split = "tune" if i % 2 == 0 else "test"
         add(None, [], "open", {"role": "new", "problem": None, "style": "no_description", "split": split})
+
+    missing = TOTAL - len(tickets)
+    for split, sentences, things, count in (
+        ("tune", PRACTICE_REQUESTS, PRACTICE_REQUEST_THINGS, missing - missing // 2),
+        ("test", TEST_REQUESTS, TEST_REQUEST_THINGS, missing // 2),
+    ):
+        # Fails loudly if there are too few combinations to reach the total.
+        for text in rng.sample([s.replace("{thing}", t) for s in sentences for t in things], k=count):
+            request: dict[str, Any] = {"role": "new", "problem": None, "style": "no_match_request", "split": split}
+            add(dress(text, rng, broken=False), [], "open", request)
 
     rng.shuffle(tickets)
     return [{"ticket_id": str(FIRST_TICKET_ID + i), **t} for i, t in enumerate(tickets)]

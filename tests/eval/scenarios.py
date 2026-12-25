@@ -6,6 +6,14 @@ cannot score on those by finding a sentence it has already seen. The easier
 styles, same words and misspelled, reuse `solved` wordings on purpose. Problems come in groups that
 share a subject but need different fixes ("printer offline" and "printer
 jams"), so matching on the subject alone gives a wrong answer.
+
+`PRACTICE` problems are for choosing settings, `TEST` problems only for the
+final score. Once a method has been adjusted after seeing its test scores, move
+the test problems to practice and write new ones. A new seed is not enough,
+because it only shuffles the same sentences.
+
+In `fresh` wordings, `{thing}` becomes one of the problem's `names`, so the
+script can produce more versions than were typed in.
 """
 
 from typing import NamedTuple
@@ -16,11 +24,12 @@ class Problem(NamedTuple):
     group: str
     subject: str
     solved: tuple[str, str, str]
-    fresh: tuple[str, str, str]
+    fresh: tuple[str, ...]
     fix: str
+    names: tuple[str, ...] = ()
 
 
-PROBLEMS: tuple[Problem, ...] = (
+PRACTICE: tuple[Problem, ...] = (
     # Printers
     Problem(
         "printer_offline",
@@ -665,9 +674,465 @@ PROBLEMS: tuple[Problem, ...] = (
     ),
 )
 
+# Not used to choose any setting. Each has names for the script to swap in.
+TEST: tuple[Problem, ...] = (
+    Problem(
+        "scan_not_emailed",
+        "scanner",
+        "scanner",
+        (
+            "The scanner does not send scans to my email.",
+            "Scan to email fails on the office scanner.",
+            "Scans never arrive in my email.",
+        ),
+        (
+            "I copy a contract on {thing} and it never lands in my mail.",
+            "{thing} says sent, but I get no file.",
+            "We can't get paper into our mailboxes with {thing} any more.",
+            "Documents I digitise just vanish instead of being delivered.",
+        ),
+        "The scanner's mail account had an expired password. Entered the new one.",
+        ("the big copier", "the multifunction machine", "the copy machine"),
+    ),
+    Problem(
+        "scan_black_line",
+        "scanner",
+        "scanner",
+        (
+            "Scans have a black line down the page.",
+            "The scanner adds a dark stripe to every scan.",
+            "There is a vertical line on everything I scan.",
+        ),
+        (
+            "Every copy from {thing} has a dark streak from top to bottom.",
+            "{thing} draws a mark across all my digital pages.",
+            "My saved pages look like someone ran a marker along the edge.",
+            "The paper is clean but the picture of it has a stripe.",
+        ),
+        "There was dirt on the narrow scanning glass. Cleaned the glass.",
+        ("the big copier", "the document feeder", "the copy machine"),
+    ),
+    Problem(
+        "mouse_lag",
+        "input",
+        "mouse",
+        (
+            "My wireless mouse lags and skips.",
+            "The mouse pointer jumps around the screen.",
+            "Mouse movement is delayed.",
+        ),
+        (
+            "The arrow stutters when I move {thing}.",
+            "{thing} reacts half a second late.",
+            "I can't point at anything, the cursor hops all over.",
+            "Dragging things is hopeless because {thing} keeps freezing for a moment.",
+        ),
+        "The receiver was behind the computer with a weak signal. Moved it to a front port and changed the battery.",
+        ("my cordless mouse", "the little bluetooth mouse", "my pointer"),
+    ),
+    Problem(
+        "mouse_double_click",
+        "input",
+        "mouse",
+        (
+            "My mouse double clicks when I click once.",
+            "A single click on the mouse opens things twice.",
+            "Mouse button clicks two times by itself.",
+        ),
+        (
+            "I press once and two windows pop up.",
+            "{thing} fires the button again on its own.",
+            "Files open twice every time I use {thing}.",
+            "Selecting text is impossible, one press counts as two.",
+        ),
+        "The switch under the left button was worn out. Replaced the mouse.",
+        ("my mouse", "the left button", "this clicker"),
+    ),
+    Problem(
+        "calendar_wrong_time",
+        "calendar",
+        "calendar",
+        (
+            "Meetings in my calendar are one hour off.",
+            "The calendar shows the wrong time for every meeting.",
+            "Calendar invites arrive with the wrong hour.",
+        ),
+        (
+            "I keep turning up an hour early because {thing} is wrong.",
+            "{thing} says ten, everyone else has eleven.",
+            "All my appointments have shifted since I came back from my trip.",
+            "The times people send me don't match what I see.",
+        ),
+        "The user's time zone was set to another country. Corrected the time zone.",
+        ("my schedule", "my agenda", "the planner"),
+    ),
+    Problem(
+        "calendar_not_visible",
+        "calendar",
+        "calendar",
+        (
+            "I cannot see my colleague's calendar.",
+            "My manager's calendar shows no details.",
+            "A shared calendar is missing from my list.",
+        ),
+        (
+            "I need to know when my boss is free but {thing} is blank.",
+            "My teammate shared {thing} with me and it never showed up.",
+            "It only tells me she is busy, not what she is doing.",
+            "I can't look at anybody's appointments except my own.",
+        ),
+        "The calendar was shared with free and busy times only. Raised the sharing level.",
+        ("her schedule", "his agenda", "their planner"),
+    ),
+    Problem(
+        "room_double_booked",
+        "calendar",
+        "meeting room",
+        (
+            "The meeting room was booked twice for the same time.",
+            "Two teams have the same meeting room booking.",
+            "Meeting room accepts two bookings at once.",
+        ),
+        (
+            "We showed up and another group was already sitting in {thing}.",
+            "{thing} was promised to us and to sales for the same slot.",
+            "I reserved the space, and so did somebody else, and it let us both.",
+            "How can two people hold {thing} at two o'clock?",
+        ),
+        "The room accepted overlapping bookings automatically. Turned that option off.",
+        ("the conference room", "the boardroom", "the big room upstairs"),
+    ),
+    Problem(
+        "webcam_black",
+        "camera",
+        "webcam",
+        (
+            "My webcam shows a black picture.",
+            "The webcam turns on but the image is black.",
+            "Webcam is black in every video call.",
+        ),
+        (
+            "People hear me but see only darkness.",
+            "{thing} lights up and my face doesn't appear.",
+            "I'm a dark square in all my meetings.",
+            "{thing} gives me nothing but a black box.",
+        ),
+        "The privacy cover was closed. Opened the cover on the camera.",
+        ("my camera", "the built-in camera", "the laptop camera"),
+    ),
+    Problem(
+        "webcam_in_use",
+        "camera",
+        "webcam",
+        (
+            "The webcam is in use by another application.",
+            "Webcam cannot start because another program is using it.",
+            "Error that my webcam is already in use.",
+        ),
+        (
+            "It claims something else has grabbed {thing}.",
+            "I can't turn on video, it says {thing} is busy.",
+            "{thing} is taken by some other program and I don't know which.",
+            "Video won't start, a message tells me to close other apps.",
+        ),
+        "A second meeting app was still running in the background. Closed it and removed it from startup.",
+        ("my camera", "the built-in camera", "the camera"),
+    ),
+    Problem(
+        "usb_blocked",
+        "device",
+        "USB stick",
+        (
+            "My USB stick is not recognized.",
+            "The USB drive does not show up on my computer.",
+            "USB stick is blocked on my work laptop.",
+        ),
+        (
+            "I plug in {thing} and nothing appears.",
+            "The files a client gave me on {thing} can't be opened, it says not allowed.",
+            "My machine ignores {thing} completely.",
+            "It tells me removable storage is forbidden.",
+        ),
+        "Removable drives are blocked by policy. Approved this one drive for the user.",
+        ("a thumb drive", "my flash drive", "a memory stick"),
+    ),
+    Problem(
+        "attachment_too_large",
+        "email",
+        "attachment",
+        (
+            "My email attachment is too large to send.",
+            "Email rejected because the attachment exceeds the size limit.",
+            "Cannot attach a big file to an email.",
+        ),
+        (
+            "I'm trying to mail {thing} and it refuses because of the size.",
+            "{thing} is forty megabytes and it won't go through.",
+            "It says what I added is over the maximum.",
+            "How do I get {thing} to a client when it's too heavy for a message?",
+        ),
+        "Mail has a 25 MB limit. Showed the user how to send a sharing link instead.",
+        ("a video", "my slide deck", "the floor plan"),
+    ),
+    Problem(
+        "pdf_wont_open",
+        "files",
+        "PDF",
+        (
+            "PDF files will not open on my computer.",
+            "I get an error when I open any PDF.",
+            "PDF opens as a blank window.",
+        ),
+        (
+            "Double-clicking {thing} does nothing useful.",
+            "I can't read {thing}, it asks me which program to use.",
+            "{thing} my supplier sent only gives me an error box.",
+            "Every form I download comes up with an unsupported format message.",
+        ),
+        "The reader program was missing after an update. Installed it again and made it the default.",
+        ("the manual", "the contract", "the brochure"),
+    ),
+    Problem(
+        "formula_not_updating",
+        "spreadsheet",
+        "spreadsheet",
+        (
+            "Formulas in my spreadsheet do not update.",
+            "The spreadsheet total stays the same when I change a number.",
+            "Spreadsheet formulas only recalculate after saving.",
+        ),
+        (
+            "I edit a figure and the sum doesn't budge.",
+            "{thing} keeps showing old results.",
+            "The numbers at the bottom of {thing} are stuck.",
+            "I have to close and reopen {thing} to see the right total.",
+        ),
+        "Calculation was set to manual. Set it back to automatic.",
+        ("my workbook", "the budget sheet", "the Excel file"),
+    ),
+    Problem(
+        "spreadsheet_freezes",
+        "spreadsheet",
+        "spreadsheet",
+        (
+            "My spreadsheet freezes when I open it.",
+            "The spreadsheet program stops responding on large files.",
+            "Spreadsheet hangs every time I scroll.",
+        ),
+        (
+            "{thing} locks up and I have to kill it.",
+            "I open {thing} and it goes grey and says not responding.",
+            "Can't work on {thing}, it hangs for minutes.",
+            "As soon as I touch the sheet with all the sales in it, everything stalls.",
+        ),
+        "A broken add-in was loading with every file. Removed the add-in.",
+        ("my workbook", "the budget sheet", "the Excel file"),
+    ),
+    Problem(
+        "logged_out_often",
+        "app",
+        "session",
+        (
+            "The app logs me out every few minutes.",
+            "I am logged out while I am still working.",
+            "My session expires too quickly.",
+        ),
+        (
+            "I keep having to sign in again and again all day.",
+            "I step away for a coffee and {thing} has thrown me out.",
+            "{thing} forgets who I am right in the middle of a form.",
+            "It kicks me back to the start page every five minutes.",
+        ),
+        "The browser was set to delete cookies for our site. Added an exception.",
+        ("the portal", "the website", "the system"),
+    ),
+    Problem(
+        "search_no_results",
+        "app",
+        "search",
+        (
+            "Search returns no results in the app.",
+            "The search box finds nothing, even for records that exist.",
+            "Search results are empty since yesterday.",
+        ),
+        (
+            "I type a customer's name in {thing} and it says there isn't one.",
+            "I know the record is there but {thing} can't find it.",
+            "Looking anything up in {thing} comes back empty.",
+            "{thing} pretends we have no orders at all when I look for one.",
+        ),
+        "The search index had stopped updating. Rebuilt the index.",
+        ("the portal", "the website", "the system"),
+    ),
+    Problem(
+        "wrong_language",
+        "app",
+        "language",
+        (
+            "The app is in the wrong language.",
+            "Menus are shown in German instead of English.",
+            "The language changed after the update.",
+        ),
+        (
+            "All the buttons in {thing} are suddenly in a foreign tongue.",
+            "I can't read {thing} any more, it switched to French.",
+            "How do I get {thing} back to English?",
+            "Everything is in Spanish and I don't speak it.",
+        ),
+        "The profile's language had been reset. Set it back to English.",
+        ("the portal", "the website", "the program"),
+    ),
+    Problem(
+        "mobile_app_crash",
+        "mobile",
+        "mobile app",
+        (
+            "The mobile app crashes when I open it.",
+            "Mobile app closes right after the start screen.",
+            "The app on my phone keeps crashing.",
+        ),
+        (
+            "I tap the icon and it disappears again straight away.",
+            "On {thing} your program shuts itself after a second.",
+            "It flashes up on {thing} and then I'm back at my home screen.",
+            "I can't use it on {thing}, it quits before I can do anything.",
+        ),
+        "The installed version was too old for the phone's system. Updated the app.",
+        ("my iPhone", "my Android", "my tablet"),
+    ),
+    Problem(
+        "calls_forwarded",
+        "phone",
+        "desk phone",
+        (
+            "Calls to my desk phone go to someone else.",
+            "My phone does not ring, calls are forwarded.",
+            "All my calls are forwarded to a colleague.",
+        ),
+        (
+            "People ring me and Tom picks up.",
+            "{thing} stays quiet while my callers land on another desk.",
+            "Customers say they reach the wrong person when they dial me.",
+            "{thing} never rings, everything ends up at reception.",
+        ),
+        "Call forwarding was still on from the user's holiday. Turned it off.",
+        ("my line", "my extension", "my landline"),
+    ),
+    Problem(
+        "call_quality",
+        "phone",
+        "desk phone",
+        (
+            "Calls on my desk phone crackle.",
+            "Bad sound quality on phone calls.",
+            "The phone line is noisy and calls break up.",
+        ),
+        (
+            "I only hear every other word on {thing}.",
+            "{thing} hisses so loudly that customers give up.",
+            "Voices sound like robots on {thing} when I talk to clients.",
+            "There's a buzz on {thing} during every conversation.",
+        ),
+        "The cable between the handset and the phone was damaged. Replaced the cable.",
+        ("my line", "my extension", "my landline"),
+    ),
+    Problem(
+        "refund_not_received",
+        "billing",
+        "refund",
+        (
+            "We have not received our refund.",
+            "The refund you promised is not on our account.",
+            "Refund is still missing after two weeks.",
+        ),
+        (
+            "You said the money would come back and it hasn't.",
+            "Still waiting for {thing} you owe us.",
+            "When will {thing} show up at our bank?",
+            "We returned the licences last month and saw nothing since.",
+        ),
+        "The refund had gone to a closed card. Sent it again by bank transfer.",
+        ("the credit", "the repayment", "the amount"),
+    ),
+    Problem(
+        "tax_number_missing",
+        "billing",
+        "invoice",
+        (
+            "Our tax number is missing from the invoice.",
+            "The invoice has no VAT number.",
+            "Please add our tax ID to the invoice.",
+        ),
+        (
+            "Our accountant can't book {thing} without the VAT details.",
+            "{thing} needs our registration number for the tax office.",
+            "You left off our fiscal ID, please send {thing} again.",
+            "The authorities won't accept {thing} the way it is, a number is lacking.",
+        ),
+        "Added the tax number to the billing profile and issued the invoice again.",
+        ("the bill", "your bill", "the document"),
+    ),
+    Problem(
+        "user_limit",
+        "account",
+        "user limit",
+        (
+            "I cannot add a new user to our account.",
+            "Adding a user fails because the user limit is reached.",
+            "Error that we have no user seats left.",
+        ),
+        (
+            "We hired someone and I can't create {thing}.",
+            "It won't let me set up {thing}, it says we're at the maximum.",
+            "I tried to invite a new coworker and was told to upgrade.",
+            "There's no room for {thing} on our plan.",
+        ),
+        "All seats were in use. Removed two former employees, which freed two seats.",
+        ("a login for her", "an account for the intern", "another person"),
+    ),
+    Problem(
+        "antivirus_blocks",
+        "security",
+        "antivirus",
+        (
+            "The antivirus blocks our accounting program.",
+            "Antivirus deleted a program I need.",
+            "Security software says my program is a threat.",
+        ),
+        (
+            "I can't start {thing}, a red warning says it's dangerous.",
+            "{thing} got put in quarantine and I need it for work.",
+            "My machine thinks {thing} is a virus.",
+            "The protection thing keeps removing {thing} every time I install it.",
+        ),
+        "It was a false alarm. Checked the file and added it to the allowed list.",
+        ("our payroll tool", "the label program", "the tax software"),
+    ),
+    Problem(
+        "internet_slow",
+        "network",
+        "internet",
+        (
+            "The internet is very slow in the whole office.",
+            "Internet speed is slow for everyone today.",
+            "Web pages load slowly on all computers.",
+        ),
+        (
+            "Every site takes ages, and it's the same for all of us.",
+            "{thing} is crawling for the entire floor.",
+            "Downloads that took a minute now need an hour, whoever tries.",
+            "The whole team is waiting for {thing} to do something.",
+        ),
+        "The provider had a line fault. Reported it and switched the office to the backup line.",
+        ("our connection", "the web", "the broadband"),
+    ),
+)
+
+PROBLEMS = PRACTICE + TEST
+
 # New tickets that no past ticket solves. Many share a subject with a problem
 # above, which is what makes "nothing similar" hard to get right.
-NO_MATCH: tuple[str, ...] = (
+PRACTICE_NO_MATCH: tuple[str, ...] = (
     "Please order a new printer for the third floor.",
     "Can the printer be set to print on both sides by default?",
     "I want to change the name shown on my account after getting married.",
@@ -693,4 +1158,89 @@ NO_MATCH: tuple[str, ...] = (
     "The air conditioning in the server room is too warm.",
     "Is there training for new staff next month?",
     "Our website domain name is about to run out, who renews it?",
+)
+
+TEST_NO_MATCH: tuple[str, ...] = (
+    "Please order more toner for the second floor.",
+    "Can the scanner save to a folder instead of email?",
+    "I would like a left-handed mouse.",
+    "How do I print my calendar for next week?",
+    "Can we get a bigger table in the meeting room?",
+    "Please put a screen in the small meeting room.",
+    "Which webcam do you recommend for home working?",
+    "Can I have a second USB port on my dock?",
+    "How do I recall an email I sent by mistake?",
+    "Can you turn this PDF into a Word document?",
+    "How do I make a chart in my spreadsheet?",
+    "Is there a course on spreadsheet formulas?",
+    "Can the app have a dark mode?",
+    "Please add a filter by country to the search page.",
+    "Is the mobile app available for watches?",
+    "Can you change the greeting on our phone line?",
+    "I need a headset for my desk phone.",
+    "How much does it cost to add ten more users?",
+    "Can we pay the invoice in euros?",
+    "Can you send me a copy of our contract?",
+    "When does our antivirus licence end?",
+    "Please install a design program on my computer.",
+    "The lights in the hallway are flickering.",
+    "My office chair is broken.",
+    "The lift is stuck on the third floor.",
+    "Can someone move my desk to the window?",
+    "I lost my badge on the train.",
+    "Please delete the account of a colleague who left.",
+    "Can you translate our help page into Italian?",
+    "What are your opening hours over the holidays?",
+)
+
+# Requests about things that also break. Nothing is wrong, so no past fix helps.
+# The script combines each sentence with each thing. Practice and test share
+# neither, so a method cannot learn the test sentences.
+PRACTICE_REQUESTS: tuple[str, ...] = (
+    "How much does a new {thing} cost?",
+    "Please order a second {thing} for our team.",
+    "Can I borrow a {thing} until Friday?",
+    "Where do I find the manual for the {thing}?",
+    "Who is allowed to use the {thing}?",
+    "I would like to move the {thing} to another room.",
+    "Is the {thing} still under warranty?",
+    "Can someone show our new colleague how the {thing} works?",
+)
+PRACTICE_REQUEST_THINGS: tuple[str, ...] = (
+    "printer",
+    "laptop",
+    "monitor",
+    "desk phone",
+    "projector",
+    "card reader",
+    "keyboard",
+    "headset",
+    "tablet",
+    "label printer",
+    "docking station",
+    "door badge",
+)
+TEST_REQUESTS: tuple[str, ...] = (
+    "Which {thing} do you recommend?",
+    "We are opening a new office and need a {thing} there by May.",
+    "May I take the {thing} home over the weekend?",
+    "What is the serial number of our {thing}?",
+    "Do we have a spare {thing} in storage?",
+    "Please collect the old {thing} from my office.",
+    "Could I swap my {thing} for a smaller one?",
+    "How often is the {thing} cleaned?",
+)
+TEST_REQUEST_THINGS: tuple[str, ...] = (
+    "scanner",
+    "webcam",
+    "mouse",
+    "copy machine",
+    "flash drive",
+    "camera",
+    "phone",
+    "computer",
+    "screen",
+    "speaker",
+    "router",
+    "mobile phone",
 )
