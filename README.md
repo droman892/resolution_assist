@@ -22,26 +22,26 @@ A small model that compares text by meaning is the candidate for one job, findin
 
 ## The test set
 
-`tests/eval/tickets.jsonl` holds 500 tickets. **Every one is made up and labelled `"made_up": true`. No customer data is used.** They are meant to be hard:
+`tests/eval/tickets.jsonl` holds 1,000 tickets. **Every one is made up and labelled `"made_up": true`. No customer data is used.** They are meant to be hard:
 
 - new tickets describe a known problem in different words, with misspellings, or buried in a long message
 - problems share a subject but need different fixes, such as a printer that is offline and one that jams
-- some new tickets match nothing, and some have no description
+- some new tickets match nothing, including requests such as "Which scanner do you recommend?", and some have no description
 - some past fixes were rejected by the customer and must never be suggested
 
 ### Word search results
 
-How often a correct fix is in the top three, on the half of the tickets kept for testing. `words` matches whole words. `letters` matches three-letter pieces, which copes with misspellings.
+Settings are chosen on one group of problems and scores come from a separate group of 25 problems. This is how often a correct fix is in the top three on that second group. `words` matches whole words. `letters` matches three-letter pieces, which copes with misspellings.
 
 | New ticket | words | letters |
 |---|---|---|
-| Same words | 20/20 | 20/20 |
-| Misspelled | 39/40 | 40/40 |
-| Reworded | 7/60 | 8/60 |
-| Reworded and misspelled | 1/20 | 0/20 |
-| Buried in a long message | 1/20 | 1/20 |
+| Same words | 25/25 | 25/25 |
+| Misspelled | 46/50 | 50/50 |
+| Reworded | 19/100 | 23/100 |
+| Reworded and misspelled | 4/25 | 6/25 |
+| Buried in a long message | 1/25 | 3/25 |
 
-These scores ignore how sure the search is. Once unsure suggestions are hidden, so that it can say when nothing is similar, `words` drops to 0 of 60 on reworded tickets and `letters` to 1 of 60. The second script below prints every score.
+These scores ignore how sure the search is. Once unsure suggestions are hidden, so that it can say when nothing is similar, `words` drops to 0 of 100 on reworded tickets and `letters` to 3 of 100. The second script below prints every score.
 
 The reworded tickets were written to mostly avoid the original words, so these scores compare search methods. They do not predict accuracy on real tickets.
 
