@@ -60,6 +60,14 @@ python -m tests.eval.word_search        # print the full scores
 node tools/checks/gate.mjs format lint typecheck test docs
 ```
 
+## From branch to `main`
+
+1. Push a branch. `.github/workflows/open-pr.yml` opens the pull request, titled after the first commit. The checks run on the push.
+2. Someone other than the author reviews the exact commit for security and records the result as a commit status called `Security review`.
+3. `.github/workflows/auto-merge.yml` waits for every required check, then rebase-merges. It stops if a check fails, the review is missing or the branch is behind `main`. A new commit needs a new review.
+
+The ruleset on `main` still decides, and nothing bypasses it. Changes to `.github/`, `tools/checks/`, `lefthook.yml` or a gitleaks file are never merged automatically, because they could weaken the checks. Both workflows act only on branches in this repository, never on forks, and use GitHub's built-in token, so no access key is stored. They need **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**.
+
 ## License
 
 MIT

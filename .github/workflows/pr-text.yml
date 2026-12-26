@@ -8,13 +8,17 @@ name: Pull request text
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
+  # The checks on a pull request opened by open-pr.yml wait for a click, so the push itself is checked too.
+  push:
+    branches-ignore: [main, 'dependabot/**']
 
 permissions:
   contents: read
+  pull-requests: read # read the text of the pull request after a push
 
 # A newer run for the same pull request cancels the older one.
 concurrency:
-  group: pr-text-${{ github.event.pull_request.number }}
+  group: pr-text-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,10 +38,28 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
-          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            pull=""
+            for _ in $(seq 1 40); do
+              pull="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[0] // empty')" || pull=""
+              [ -n "$pull" ] && [ "$(jq -r .head.sha <<<"$pull")" = "$GITHUB_SHA" ] && break
+              pull=""
+              sleep 5
+            done
+            if [ -z "$pull" ]; then
+              echo "::error::No open pull request shows this commit."
+              exit 1
+            fi
+            PR_TITLE="$(jq -r .title <<<"$pull")"
+            PR_BODY="$(jq -r '.body // ""' <<<"$pull")"
+            export PR_TITLE PR_BODY
+          fi
           if [ "$PR_AUTHOR" = "dependabot[bot]" ] && [ "$PR_HEAD_REPO" = "$GITHUB_REPOSITORY" ] && [ "${HEAD_REF#dependabot/}" != "$HEAD_REF" ]; then
             PR_BODY=""
           fi

@@ -1,12 +1,13 @@
 # Secret scanning + dependency vulnerability audit.
-# Runs on every PR, on push to main, and weekly (catches newly disclosed CVEs in unchanged code).
+# Runs on every PR, on every push, and weekly (catches newly disclosed CVEs in unchanged code).
 # "Secret Scan" is a required status check for branch protection.
 name: Security
 
 on:
   pull_request:
+  # Every branch, because the checks on a pull request opened by open-pr.yml wait for a click.
   push:
-    branches: [main]
+    branches-ignore: ['dependabot/**']
   schedule:
     - cron: '23 6 * * 1' # Mondays 06:23 UTC
   workflow_dispatch:
